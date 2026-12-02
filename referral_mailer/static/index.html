@@ -80,12 +80,107 @@
 </style>
 </head>
 <body>
-<header class="hero"><div class="hero-in">
-  <div class="logo">&#9993;</div>
-  <div><h1>Mailmint</h1>
-  <p>Enter a job posting once. Get a tailored one-page resume, then mail the referrals.</p></div>
+<header class="hero"><div class="hero-in" style="justify-content:space-between;flex-wrap:wrap">
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="logo">&#9993;</div>
+    <div><h1>Mailmint</h1>
+    <p>Enter a job posting once. Get a tailored one-page resume, then mail the referrals.</p></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.15);padding:8px 14px;border-radius:12px">
+    <span id="active-user" style="font-size:13.5px;font-weight:600">Loading...</span>
+    <button id="toggle-setup" style="padding:6px 12px;font-size:13px;background:#fff;color:#0b7a5a;border:none">Setup / Switch User</button>
+  </div>
 </div></header>
 <main>
+
+  <section id="setup-section" style="display:none">
+    <h2><span>&#9881;</span> User Profile &amp; Setup Wizard</h2>
+    <p class="muted" style="margin-top:-8px">Personalise Mailmint with your own resume details, projects, and email template. Previous files are automatically backed up as <code>*.backup</code>.</p>
+    <div class="row" style="margin-bottom:14px">
+      <button id="setup-blank">Start Fresh (New User)</button>
+      <button id="setup-load">Reload Current Profile</button>
+    </div>
+
+    <details open>
+      <summary>Personal Info &amp; Links</summary>
+      <div class="grid" style="margin-top:12px">
+        <div><label>Full Name *</label><input id="su-name" placeholder="Jane Doe"></div>
+        <div><label>Email *</label><input id="su-email" placeholder="jane@example.com"></div>
+        <div><label>Phone</label><input id="su-phone" placeholder="+91-9876543210"></div>
+        <div><label>Location</label><input id="su-location" placeholder="Bengaluru, India"></div>
+        <div><label>LinkedIn URL</label><input id="su-linkedin" placeholder="https://linkedin.com/in/janedoe"></div>
+        <div><label>GitHub URL</label><input id="su-github" placeholder="https://github.com/janedoe"></div>
+        <div><label>Portfolio / Other Link</label><input id="su-extra" placeholder="https://janedoe.dev"></div>
+        <div><label>Career Objective Focus</label><input id="su-focus" placeholder="building scalable backend services"></div>
+      </div>
+    </details>
+
+    <details>
+      <summary>Education</summary>
+      <div id="su-edu-list" style="margin-top:10px"></div>
+      <div class="row"><button type="button" id="su-add-edu">+ Add Education</button></div>
+    </details>
+
+    <details>
+      <summary>Work Experience</summary>
+      <div id="su-exp-list" style="margin-top:10px"></div>
+      <div class="row"><button type="button" id="su-add-exp">+ Add Experience</button></div>
+    </details>
+
+    <details>
+      <summary>Technical Skills</summary>
+      <div id="su-skill-list" style="margin-top:10px"></div>
+      <div class="row"><button type="button" id="su-add-skill">+ Add Skill Category</button></div>
+    </details>
+
+    <details>
+      <summary>Projects (used to tailor resumes)</summary>
+      <div id="su-proj-list" style="margin-top:10px"></div>
+      <div class="row"><button type="button" id="su-add-proj">+ Add Project</button></div>
+    </details>
+
+    <details>
+      <summary>Certifications &amp; Achievements (optional)</summary>
+      <div style="margin-top:10px">
+        <label>Certifications (one per line: <code>Name | tag1, tag2</code>)</label>
+        <textarea id="su-certs" placeholder="AWS Certified Developer | aws, cloud, python"></textarea>
+        <label style="margin-top:10px">Achievements (one per line, **bold** supported)</label>
+        <textarea id="su-achievements" placeholder="**Hackathon Winner:** 1st place at Smart India Hackathon"></textarea>
+      </div>
+    </details>
+
+    <details>
+      <summary>Resume PDF, Drive Folder &amp; Email Template</summary>
+      <div class="grid" style="margin-top:12px">
+        <div>
+          <label>Default Resume PDF (optional upload)</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="file" id="su-pdf-file" accept=".pdf">
+            <button type="button" id="su-upload-pdf">Upload</button>
+          </div>
+          <div id="su-pdf-status" class="muted" style="font-size:12.5px;margin-top:4px"></div>
+        </div>
+        <div>
+          <label>Default Resume Filename (in config.yaml)</label>
+          <input id="su-default-resume" placeholder="My-Resume.pdf">
+        </div>
+        <div class="full">
+          <label>Google Drive Folder (optional, leave blank to skip)</label>
+          <input id="su-drive-dir" placeholder="G:/My Drive/resumes">
+        </div>
+        <div class="full">
+          <label>Email Template (<code>template.txt</code> — leave blank to auto-generate from your profile)</label>
+          <textarea id="su-template" style="min-height:140px"></textarea>
+        </div>
+      </div>
+    </details>
+
+    <div class="row">
+      <button class="primary" id="su-save">Save Profile &amp; Apply</button>
+      <button id="su-close">Close</button>
+    </div>
+    <div id="su-out" class="msg"></div>
+  </section>
 
   <section>
     <h2><span>1</span> Job posting</h2>
@@ -179,10 +274,177 @@ const job = () => ({company: $("company").value.trim(), role: $("role").value.tr
   job_id: $("job_id").value.trim(), domain: $("domain").value.trim(),
   keywords: $("keywords").value});
 
-(async () => {
+async function loadInfo() {
   const info = await api("/api/info");
   $("companies").innerHTML = info.companies.map(c => `<option value="${esc(c)}">`).join("");
   $("projects").innerHTML = info.projects.map(p => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join("");
+  $("active-user").textContent = info.sender ? `Profile: ${info.sender}` : "Not configured";
+}
+
+function addEduRow(e = {}) {
+  const d = document.createElement("div");
+  d.className = "grid su-edu-row";
+  d.style.cssText = "border:1px solid var(--line);padding:10px;border-radius:10px;margin-bottom:8px";
+  d.innerHTML = `
+    <div><label>School / University</label><input class="edu-school" value="${esc(e.school)}"></div>
+    <div><label>Degree &amp; CGPA</label><input class="edu-degree" value="${esc(e.degree)}"></div>
+    <div><label>Location</label><input class="edu-location" value="${esc(e.location)}"></div>
+    <div><label>Dates</label><input class="edu-dates" value="${esc(e.dates)}"></div>
+    <div class="full" style="text-align:right"><button type="button" onclick="this.closest('.su-edu-row').remove()">Remove</button></div>`;
+  $("su-edu-list").appendChild(d);
+}
+
+function addExpRow(e = {}) {
+  const d = document.createElement("div");
+  d.className = "grid su-exp-row";
+  d.style.cssText = "border:1px solid var(--line);padding:10px;border-radius:10px;margin-bottom:8px";
+  d.innerHTML = `
+    <div><label>Title &amp; Company</label><input class="exp-title" value="${esc(e.title)}"></div>
+    <div><label>Dates</label><input class="exp-dates" value="${esc(e.dates)}"></div>
+    <div class="full"><label>Bullets (one per line)</label><textarea class="exp-bullets">${esc((e.bullets || []).join("\n"))}</textarea></div>
+    <div class="full" style="text-align:right"><button type="button" onclick="this.closest('.su-exp-row').remove()">Remove</button></div>`;
+  $("su-exp-list").appendChild(d);
+}
+
+function addSkillRow(cat = "", val = "") {
+  const d = document.createElement("div");
+  d.className = "grid su-skill-row";
+  d.style.cssText = "margin-bottom:8px;align-items:end";
+  d.innerHTML = `
+    <div><label>Category</label><input class="sk-cat" value="${esc(cat)}" placeholder="Languages"></div>
+    <div style="display:flex;gap:8px"><div style="flex:1"><label>Skills (comma-separated)</label><input class="sk-val" value="${esc(val)}" placeholder="Python, SQL"></div>
+    <button type="button" onclick="this.closest('.su-skill-row').remove()">&times;</button></div>`;
+  $("su-skill-list").appendChild(d);
+}
+
+function addProjRow(p = {}) {
+  const d = document.createElement("div");
+  d.className = "grid su-proj-row";
+  d.style.cssText = "border:1px solid var(--line);padding:10px;border-radius:10px;margin-bottom:8px";
+  d.innerHTML = `
+    <div><label>ID / slug *</label><input class="pr-id" value="${esc(p.id)}" placeholder="my-project"></div>
+    <div><label>Display Title *</label><input class="pr-title" value="${esc(p.title)}" placeholder="My Awesome Project"></div>
+    <div><label>Tech Stack (optional)</label><input class="pr-tech" value="${esc(p.tech)}" placeholder="Python, React"></div>
+    <div><label>Tags (comma-separated, lowercase)</label><input class="pr-tags" value="${esc((p.tags || []).join(", "))}" placeholder="python, react, api"></div>
+    <div class="full"><label>Bullets (one per line)</label><textarea class="pr-bullets">${esc((p.bullets || []).join("\n"))}</textarea></div>
+    <div class="full" style="text-align:right"><button type="button" onclick="this.closest('.su-proj-row').remove()">Remove</button></div>`;
+  $("su-proj-list").appendChild(d);
+}
+
+function populateSetup(d = {}) {
+  $("su-name").value = d.name || "";
+  $("su-email").value = d.email || "";
+  $("su-phone").value = d.phone || "";
+  $("su-location").value = d.location || "";
+  $("su-linkedin").value = d.linkedin || "";
+  $("su-github").value = d.github || "";
+  $("su-extra").value = d.extra_link || "";
+  $("su-focus").value = d.objective_focus || "";
+  $("su-default-resume").value = d.default_resume || "";
+  $("su-drive-dir").value = d.drive_dir || "";
+  $("su-template").value = d.template || "";
+  $("su-certs").value = (d.certifications || []).map(c => typeof c === "string" ? c : `${c.name} | ${(c.tags || []).join(", ")}`).join("\n");
+  $("su-achievements").value = (d.achievements || []).join("\n");
+  $("su-edu-list").innerHTML = "";
+  (d.education && d.education.length ? d.education : [{}]).forEach(addEduRow);
+  $("su-exp-list").innerHTML = "";
+  (d.experience && d.experience.length ? d.experience : [{}]).forEach(addExpRow);
+  $("su-skill-list").innerHTML = "";
+  const skEntries = Object.entries(d.skills || {});
+  (skEntries.length ? skEntries : [["Languages", ""], ["Tools & Frameworks", ""]]).forEach(([k, v]) => addSkillRow(k, v));
+  $("su-proj-list").innerHTML = "";
+  (d.projects && d.projects.length ? d.projects : [{}, {}]).forEach(addProjRow);
+}
+
+async function loadCurrentSetup() {
+  const d = await api("/api/setup");
+  populateSetup(d);
+}
+
+$("su-add-edu").onclick = () => addEduRow();
+$("su-add-exp").onclick = () => addExpRow();
+$("su-add-skill").onclick = () => addSkillRow();
+$("su-add-proj").onclick = () => addProjRow();
+$("setup-blank").onclick = () => { populateSetup({}); $("su-out").textContent = "Cleared form for a new user. Fill in your details and click Save Profile & Apply."; };
+$("setup-load").onclick = () => loadCurrentSetup();
+$("toggle-setup").onclick = async () => {
+  const sec = $("setup-section");
+  const show = sec.style.display === "none";
+  sec.style.display = show ? "block" : "none";
+  if (show) await loadCurrentSetup();
+};
+$("su-close").onclick = () => { $("setup-section").style.display = "none"; };
+
+$("su-upload-pdf").onclick = async () => {
+  const file = $("su-pdf-file").files[0];
+  if (!file) { $("su-pdf-status").textContent = "Choose a PDF file first."; return; }
+  const fd = new FormData();
+  fd.append("file", file);
+  const r = await fetch("/api/setup/upload-resume", {method: "POST", headers: {"X-Mailmint": "1"}, body: fd});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { $("su-pdf-status").innerHTML = `<span class="bad">${esc(data.error || "Upload failed")}</span>`; return; }
+  $("su-default-resume").value = data.filename;
+  $("su-pdf-status").innerHTML = `<span class="ok">Uploaded ${esc(data.filename)}</span>`;
+};
+
+$("su-save").onclick = e => busy(e.target, async () => {
+  const out = $("su-out");
+  try {
+    const education = [...document.querySelectorAll(".su-edu-row")].map(r => ({
+      school: r.querySelector(".edu-school").value.trim(),
+      degree: r.querySelector(".edu-degree").value.trim(),
+      location: r.querySelector(".edu-location").value.trim(),
+      dates: r.querySelector(".edu-dates").value.trim(),
+    })).filter(x => x.school || x.degree);
+    const experience = [...document.querySelectorAll(".su-exp-row")].map(r => ({
+      title: r.querySelector(".exp-title").value.trim(),
+      dates: r.querySelector(".exp-dates").value.trim(),
+      bullets: r.querySelector(".exp-bullets").value.split("\n").map(s => s.trim()).filter(Boolean),
+    })).filter(x => x.title);
+    const skills = {};
+    document.querySelectorAll(".su-skill-row").forEach(r => {
+      const k = r.querySelector(".sk-cat").value.trim(), v = r.querySelector(".sk-val").value.trim();
+      if (k && v) skills[k] = v;
+    });
+    const projects = [...document.querySelectorAll(".su-proj-row")].map(r => ({
+      id: r.querySelector(".pr-id").value.trim().toLowerCase().replace(/\s+/g, "-"),
+      title: r.querySelector(".pr-title").value.trim(),
+      tech: r.querySelector(".pr-tech").value.trim(),
+      tags: r.querySelector(".pr-tags").value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean),
+      bullets: r.querySelector(".pr-bullets").value.split("\n").map(s => s.trim()).filter(Boolean),
+    })).filter(x => x.id && x.title);
+    const certifications = $("su-certs").value.split("\n").map(s => s.trim()).filter(Boolean).map(line => {
+      const [name, tags] = line.split("|");
+      return tags ? {name: name.trim(), tags: tags.split(",").map(t => t.trim().toLowerCase()).filter(Boolean)} : name.trim();
+    });
+    const achievements = $("su-achievements").value.split("\n").map(s => s.trim()).filter(Boolean);
+
+    const r = await api("/api/setup", {
+      name: $("su-name").value.trim(),
+      email: $("su-email").value.trim(),
+      phone: $("su-phone").value.trim(),
+      location: $("su-location").value.trim(),
+      linkedin: $("su-linkedin").value.trim(),
+      github: $("su-github").value.trim(),
+      extra_link: $("su-extra").value.trim(),
+      objective_focus: $("su-focus").value.trim(),
+      education, experience, skills, projects, certifications, achievements,
+      default_resume: $("su-default-resume").value.trim(),
+      drive_dir: $("su-drive-dir").value.trim(),
+      template: $("su-template").value,
+    });
+    await loadInfo();
+    out.innerHTML = `<span class="ok">Saved profile for ${esc(r.name)}!</span>`;
+  } catch (err) { out.innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
+});
+
+(async () => {
+  await loadInfo();
+  const st = await api("/api/setup/status");
+  if (!st.configured) {
+    $("setup-section").style.display = "block";
+    await loadCurrentSetup();
+  }
 })();
 
 async function loadTracker() {
@@ -228,7 +490,7 @@ $("build").onclick = e => busy(e.target, async () => {
       `<div class="muted"><b>Objective:</b> ${esc(r.objective)}</div>` +
       (r.ats ? `<div class="${r.ats.missing.length ? "warn" : "ok"}"><b>ATS keyword match:</b> ${r.ats.matched.length} of ${r.ats.matched.length + r.ats.missing.length} job skills appear in the resume` +
         (r.ats.missing.length ? ` &mdash; not found: ${r.ats.missing.map(esc).join(", ")}` : "") + `</div>` : "") +
-      `<div class="muted">Experience: ${r.experience === "default" ? "default (data engineering)" : esc(r.experience)}</div>` +
+      `<div class="muted">Experience: ${r.experience === "default" ? "default" : esc(r.experience)}</div>` +
       `<div class="muted">Projects: ${r.projects.map(esc).join("; ")}</div>` +
       `<div class="muted">Certificates: ${r.certs.length ? r.certs.map(esc).join("; ") : "none relevant"}</div>` +
       (r.drive ? `<div class="ok">Saved to Drive: ${esc(r.drive)}</div>` : "") +

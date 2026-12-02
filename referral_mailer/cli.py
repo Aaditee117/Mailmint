@@ -799,6 +799,21 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+
+# --------------------------------------------------------------------------
+# setup
+# --------------------------------------------------------------------------
+
+def cmd_setup(args):
+    from pathlib import Path
+    from .setup import run_cli_setup
+    if getattr(args, 'config', None):
+        root = Path(args.config).parent.resolve()
+    else:
+        root = Path(__file__).parent.parent.resolve()
+    return run_cli_setup(root, force=getattr(args, 'force', False))
+
+
 # --------------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -888,7 +903,19 @@ def build_parser() -> argparse.ArgumentParser:
     p = subparsers.add_parser("status", help="show what has been sent and learned")
     p.add_argument("--company", help="only this company (substring match)")
     p.set_defaults(func=cmd_status)
+
+    p = subparsers.add_parser(
+        "setup",
+        help="first-run wizard: create profile.yaml, projects.yaml and template.txt",
+    )
+    p.add_argument(
+        "--force", action="store_true",
+        help="re-run setup even if a profile is already configured",
+    )
+    p.set_defaults(func=cmd_setup)
+
     return parser
+
 
 
 def main(argv: list[str] | None = None) -> int:

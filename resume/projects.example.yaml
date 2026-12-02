@@ -1,0 +1,17 @@
+# Example projects.yaml — run `python run.py setup` or use the Web UI Setup Wizard
+# to generate your own resume/projects.yaml.
+
+- id: sample-project-1
+  title: "Sample Data Pipeline Project"
+  tech: "Python, SQL, Docker"
+  tags: [python, sql, docker, etl, data]
+  bullets:
+    - "Built an automated ETL pipeline processing structured datasets."
+    - "Added validation checks and logging to improve reliability."
+
+- id: sample-project-2
+  title: "Sample Web Application"
+  tech: "React, Python, REST APIs"
+  tags: [react, python, api, web, full stack]
+  bullets:
+    - "Developed a full-stack web application with a clean REST API."

@@ -1,0 +1,32 @@
+# Example profile.yaml — run `python run.py setup` or use the Web UI Setup Wizard
+# to generate your own resume/profile.yaml.
+name: "Your Name Here"
+contact:
+  phone: "+91-9876543210"
+  location: "City, Country"
+  email: "you@example.com"
+links:
+  - {label: "LinkedIn", url: "https://www.linkedin.com/in/your-handle/"}
+  - {label: "GitHub",   url: "https://github.com/your-handle"}
+
+objective_focus: "designing and building scalable software and data solutions"
+objective: ""
+
+education:
+  - school: "Your University"
+    location: "City, Country"
+    degree: "B.Tech / B.E. in Computer Science"
+    dates: "Aug. 2022 -- Jul. 2026"
+
+skills:
+  "Languages": "Python, SQL"
+  "Tools & DevOps": "Git/GitHub, Docker, VS Code"
+
+experience:
+  - title: "Software Engineer Intern -- Example Corp"
+    dates: "Jun 2025 -- Dec 2025"
+    bullets:
+      - "Built and tested backend services and data pipelines."
+
+certifications: []
+achievements: []

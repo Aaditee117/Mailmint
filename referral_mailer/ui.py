@@ -19,6 +19,7 @@ from .people import append_people, load_people, parse_pasted_names, split_displa
 from .planner import build_plans
 from .render import empty_placeholders, load_template, render
 from .resume import ResumeError, build_resume, extract_job_fields, extract_keywords, load_projects
+from .setup import api_run_setup, api_status, get_current_setup, update_config_settings
 from .store import LearnedStore, SentLog
 from .tracker import STATUSES, list_applications, log_application, set_status, tracker_path
 
@@ -293,6 +294,37 @@ def create_app(config_path: str | None = None) -> Flask:
     @app.get("/api/send/status")
     def send_status():
         return jsonify(_send_state)
+
+    @app.get("/api/setup/status")
+    def setup_status():
+        return jsonify(api_status(cfg().root))
+
+    @app.get("/api/setup")
+    def setup_get():
+        return jsonify(get_current_setup(cfg().root))
+
+    @app.post("/api/setup")
+    def setup_post():
+        data = request.get_json(force=True) or {}
+        try:
+            res = api_run_setup(cfg().root, data)
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        return jsonify(res)
+
+    @app.post("/api/setup/upload-resume")
+    def setup_upload_resume():
+        if "file" not in request.files:
+            return jsonify(error="no file uploaded"), 400
+        f = request.files["file"]
+        name = Path(f.filename or "").name
+        if not name or not name.lower().endswith(".pdf"):
+            return jsonify(error="please upload a .pdf file"), 400
+        root = cfg().root
+        dest = root / name
+        f.save(str(dest))
+        update_config_settings(root, resume=name)
+        return jsonify(ok=True, filename=name)
 
     return app
 
